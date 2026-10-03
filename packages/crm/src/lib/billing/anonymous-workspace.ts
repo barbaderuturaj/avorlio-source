@@ -98,6 +98,12 @@ export type AnonymousCreateInput = {
    * landing eventually got fixed.
    */
   personality?: import("@/lib/crm/personality").CRMPersonality | null;
+  /**
+   * October 2026 — Revenue OS prospect correlation ID. When provided,
+   * written directly into organizations.settings on initial INSERT so
+   * PostgreSQL unique index enforces single-org concurrency at DB level.
+   */
+  revenueProspectId?: string | null;
 };
 
 export type AnonymousCreateResult = {
@@ -198,6 +204,7 @@ export async function createAnonymousWorkspace(
     selectCRMPersonality(seedBusinessType, input.industry ?? null);
   const baseSettings: Record<string, unknown> = {
     crmPersonality: personality,
+    ...(input.revenueProspectId ? { revenueProspectId: input.revenueProspectId } : {}),
   };
   if (input.source) baseSettings.source = input.source;
 

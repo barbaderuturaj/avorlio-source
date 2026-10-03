@@ -44,3 +44,5 @@ dist/
 
 # Private operator handoff; never commit this local-only context.
 .avorlio-private/
+
+*.tsbuildinfo

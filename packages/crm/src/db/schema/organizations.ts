@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, pgTable, text, timestamp, uuid, jsonb, integer } from "drizzle-orm/pg-core";
+import { boolean, pgTable, text, timestamp, uuid, jsonb, integer, uniqueIndex } from "drizzle-orm/pg-core";
 import type { SoulLearning } from "@seldonframe/core/soul";
 import type { OrgSoul } from "@/lib/soul/types";
 import { DEFAULT_ORG_THEME, type OrgTheme } from "@/lib/theme/types";
@@ -173,4 +173,8 @@ export const organizations = pgTable("organizations", {
   isInternal: boolean("is_internal").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (table) => [
+  uniqueIndex("organizations_revenue_prospect_id_uidx")
+    .on(sql`(${table.settings}->>'revenueProspectId')`)
+    .where(sql`(${table.settings}->>'revenueProspectId') IS NOT NULL`),
+]);
