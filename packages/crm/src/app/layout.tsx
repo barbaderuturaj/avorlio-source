@@ -46,25 +46,28 @@ const newsreader = Newsreader({
 // removed in this commit) but no longer referenced from layout meta.
 export const metadata: Metadata = {
   metadataBase: new URL("https://avorlio.com"),
-  title: "Avorlio — AI Front Office for HVAC Companies",
+  title: "Avorlio — AI Front Office for Residential HVAC",
   description:
-    "Avorlio is a done-for-you AI Front Office for HVAC companies that captures and qualifies website leads, books appointments, and follows up automatically.",
+    "Avorlio gives residential HVAC companies a managed website front office for answering homeowner questions, collecting service details, qualifying requests, and booking available appointments.",
   manifest: "/brand/manifest.webmanifest",
   icons: {
     icon: [{ url: "/brand/avorlio-favicon-v1.svg", type: "image/svg+xml" }],
     shortcut: "/brand/avorlio-favicon-v1.svg",
+    apple: "/brand/avorlio-favicon-v1.svg",
   },
   openGraph: {
-    title: "AI Front Office - Capture leads and book appointments.",
+    title: "Avorlio — AI Front Office for Residential HVAC",
     description:
-      "Done-for-you AI Front Office for HVAC companies that captures, qualifies, books, and follows up with website leads.",
+      "Avorlio gives residential HVAC companies a managed website front office for answering homeowner questions, collecting service details, qualifying requests, and booking available appointments.",
+    url: "https://avorlio.com",
+    siteName: "Avorlio",
     images: [{ url: "/brand/og-image.png", width: 1200, height: 630 }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "AI Front Office - Capture leads and book appointments.",
+    title: "Avorlio — AI Front Office for Residential HVAC",
     description:
-      "Deploy branded client workspaces, booking, CRM, intake, and agents from one repeatable agency delivery loop.",
+      "Avorlio gives residential HVAC companies a managed website front office for answering homeowner questions, collecting service details, qualifying requests, and booking available appointments.",
     images: ["/brand/twitter-card.png"],
   },
 };

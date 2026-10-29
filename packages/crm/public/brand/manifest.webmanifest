@@ -1,8 +1,13 @@
 {
-  "name": "SeldonFrame",
-  "short_name": "SeldonFrame",
-  "description": "MCP-native agent platform for SMB agency operators",
+  "name": "Avorlio",
+  "short_name": "Avorlio",
+  "description": "AI Front Office for US Residential HVAC Companies",
   "icons": [
+    {
+      "src": "/brand/avorlio-favicon-v1.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
     {
       "src": "/brand/favicon-180.png",
       "sizes": "180x180",
@@ -15,7 +20,7 @@
       "purpose": "any maskable"
     }
   ],
-  "theme_color": "#1F2B24",
-  "background_color": "#0A0A0A",
+  "theme_color": "#080A0E",
+  "background_color": "#080A0E",
   "display": "standalone"
 }

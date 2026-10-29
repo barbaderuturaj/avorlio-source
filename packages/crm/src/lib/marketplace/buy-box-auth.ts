@@ -40,7 +40,14 @@ export function resolveAppOrigin(envUrl?: string | null): string {
  * @param appOrigin the resolved app origin (defaults to resolveAppOrigin()).
  */
 export function buildListingSignInUrl(slug: string, appOrigin?: string): string {
-  const origin = (appOrigin ?? resolveAppOrigin(process.env.NEXT_PUBLIC_APP_URL)).replace(/\/+$/, "");
+  const runtimeCandidate =
+    typeof process !== "undefined"
+      ? process.env.APP_URL?.trim() ||
+        process.env.AUTH_URL?.trim() ||
+        process.env.NEXTAUTH_URL?.trim() ||
+        process.env["NEXT_PUBLIC_APP_URL"]?.trim()
+      : undefined;
+  const origin = (appOrigin ?? runtimeCandidate ?? resolveAppOrigin(process.env.NEXT_PUBLIC_APP_URL)).replace(/\/+$/, "");
   const safeSlug = String(slug ?? "").trim();
   // The post-login destination: the listing itself, on the app origin (so the
   // session cookie is present when Install runs). `?install=1` marks the

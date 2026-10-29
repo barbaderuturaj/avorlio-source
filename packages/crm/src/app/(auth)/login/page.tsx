@@ -1,9 +1,7 @@
 import { LoginForm } from "./login-form";
 import Link from "next/link";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import { toInternalRedirectPath } from "@/lib/auth/signup-redirect";
-import { resolveAppOrigin } from "@/lib/marketplace/buy-box-auth";
+import { redirectToAppHostIfNeeded } from "@/lib/auth/app-host-redirect";
 
 // 2026-07-04 — Prod incident: Google OAuth failed with
 // `InvalidCheck: pkceCodeVerifier value could not be parsed` because sign-in
@@ -18,29 +16,7 @@ import { resolveAppOrigin } from "@/lib/marketplace/buy-box-auth";
 // server-side redirect BEFORE any auth cookie gets set, preserving the full
 // query string (callbackUrl carries the /claim-build token round-trip).
 // Local dev and Vercel preview hosts are exempt so those flows are unchanged.
-function normalizeHost(host: string) {
-  return host.trim().toLowerCase().replace(/:\d+$/, "");
-}
-
-function isExemptHost(host: string) {
-  return (
-    host === "" ||
-    host === "localhost" ||
-    host === "127.0.0.1" ||
-    host.endsWith(".vercel.app")
-  );
-}
-
-async function redirectToAppHostIfNeeded(path: string, search: string) {
-  const requestHost = normalizeHost((await headers()).get("host") ?? "");
-  if (isExemptHost(requestHost)) return;
-
-  const appOrigin = resolveAppOrigin(process.env.NEXT_PUBLIC_APP_URL);
-  const appHost = normalizeHost(new URL(appOrigin).host);
-  if (requestHost === appHost) return;
-
-  redirect(`${appOrigin}${path}${search}`);
-}
+// Host redirection logic is centralized in @/lib/auth/app-host-redirect.
 
 export default async function LoginPage({
   searchParams,
