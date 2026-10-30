@@ -172,6 +172,9 @@ export function selectFinalFallback(
 const HAZARD_MESSAGE_PATTERN =
   /\b(gas smell|smell gas|gas leak|smoke|fire|sparks?|carbon monoxide|co alarm|fumes|electrical shock|flames?)\b/i;
 
+const CAPABILITY_MESSAGE_PATTERN =
+  /\b(?:what (?:can you|do you|you can|are you able to)|what services|what you offer|services do you offer|what do you do|how can you help|tell me what you do|what are your capabilities|who are you|what can i ask)\b/i;
+
 /**
  * Deterministic last-resort assistant text used when regeneration fails or
  * the model returns nothing useful. Keeps hazard handling safe without
@@ -183,6 +186,9 @@ export function selectDeterministicFinalFallback(
 ): string {
   if (HAZARD_MESSAGE_PATTERN.test(userMessage)) {
     return "If you smell gas, leave the building immediately and contact emergency services or your gas utility from a safe location.";
+  }
+  if (CAPABILITY_MESSAGE_PATTERN.test(userMessage)) {
+    return "I can help answer questions about heating and cooling, troubleshoot HVAC issues, and help you schedule a service appointment. What can I assist you with today?";
   }
   return selectFinalFallback(failedValidatorNames);
 }

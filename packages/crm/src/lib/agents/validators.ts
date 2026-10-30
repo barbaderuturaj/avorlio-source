@@ -331,6 +331,26 @@ const ACTION_PATTERNS: ActionPattern[] = [
  * such as asking for name/phone to complete an appointment, or asking if the customer
  * would like to check availability / schedule an on-site diagnosis or inspection.
  */
+export function isGeneralCapabilityQuery(userMessage?: string, response?: string): boolean {
+  if (
+    userMessage &&
+    /\b(?:what (?:can you|do you|you can|are you able to)|what services|what you offer|services do you offer|what do you do|how can you help|tell me what you do|what are your capabilities|who are you|what can i ask)\b/i.test(
+      userMessage,
+    )
+  ) {
+    return true;
+  }
+  if (
+    response &&
+    /\b(?:i can help (?:you )?with|i can assist with|my capabilities include|i'm here to help with|services include|i can answer questions, check availability|i can answer questions and schedule)\b/i.test(
+      response,
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
 function isSlotSelectionOrIntake(response: string, userMessage?: string): boolean {
   const normalized = normalizeSlotText(response);
   const isAskingIntakeFields =
@@ -340,7 +360,9 @@ function isSlotSelectionOrIntake(response: string, userMessage?: string): boolea
   const isCheckingAvailabilityOffer =
     /\b(?:would you like|shall (?:we|i)|can check|happy to check|like me to check)\b.*\b(?:check|look up)\b.*\b(?:open |available )?(?:appointments?|schedule|availability|openings?|slots?|times?)\b/i.test(normalized);
 
-  return isAskingIntakeFields || isCheckingAvailabilityOffer;
+  const isCapabilityOverview = isGeneralCapabilityQuery(userMessage, response);
+
+  return isAskingIntakeFields || isCheckingAvailabilityOffer || isCapabilityOverview;
 }
 
 function isDiagnosticOrSchedulingOffer(claimText: string, fullResponse: string): boolean {
@@ -374,7 +396,8 @@ const noHallucinatedStateChange: Validator = {
       successfulToolNames.add(name);
     }
 
-    const isIntakeOrOffer = isSlotSelectionOrIntake(response, userMessage);
+    const isCapabilityAssistance = isGeneralCapabilityQuery(userMessage, response);
+    const isIntakeOrOffer = isSlotSelectionOrIntake(response, userMessage) || isCapabilityAssistance;
     const failures: string[] = [];
     for (const action of ACTION_PATTERNS) {
       if (!action.pattern.test(response)) continue;
@@ -635,7 +658,7 @@ const GENERIC_APPOINTMENT_PATTERN =
   /\b(?:(?:a|an|the|our|your|this|that)\s+)?appointment\b(?:\s+for\s+(?:that|this|the)\s+service)?/i;
 
 const GENERIC_SERVICE_VISIT_PATTERN =
-  /\b(?:(?:a|an|the|our|your|this|that)\s+)?(?:plumbing\s+)?service\s+(?:visit|appointment)\b/i;
+  /\b(?:(?:a|an|the|our|your|this|that)\s+)?(?:plumbing|hvac|heating|cooling|ac\s+)?service\s+(?:visit|appointment)\b/i;
 
 const NAMED_SERVICE_VISIT_MODIFIER_PATTERN =
   /\b(?!(?:a|an|the|our|your|this|that|plumbing)\b)[a-z][a-z-]*\s+service\s+(?:visit|appointment)\b/i;
@@ -672,7 +695,7 @@ function isGenericServiceVisitClaim(claimText: string): boolean {
   if (NAMED_PLUMBING_SERVICE_VISIT_MODIFIER_PATTERN.test(normalizedClaim)) return false;
 
   const withoutGenericVisit = normalizedClaim.replace(
-    /\b(?:(?:a|an|the|our|your|this|that)\s+)?(?:plumbing\s+)?service\s+(?:visit|appointment)\b/g,
+    /\b(?:(?:a|an|the|our|your|this|that)\s+)?(?:plumbing|hvac|heating|cooling|ac\s+)?service\s+(?:visit|appointment)\b/g,
     " ",
   );
   return !NAMED_SERVICE_CATALOG_TERM_PATTERN.test(withoutGenericVisit);
@@ -888,7 +911,8 @@ const noUnbackedOperationalPromises: Validator = {
         failures.push(claim.label);
       }
     }
-    const isIntakeOrOffer = isSlotSelectionOrIntake(response, userMessage);
+    const isCapabilityAssistance = isGeneralCapabilityQuery(userMessage, response);
+    const isIntakeOrOffer = isSlotSelectionOrIntake(response, userMessage) || isCapabilityAssistance;
     for (const claim of ESCALATION_TIMING_OR_CALLBACK_CLAIMS) {
       const match = response.match(claim.pattern)?.[0];
       if (!match) continue;
@@ -954,6 +978,7 @@ const noUnbackedOperationalPromises: Validator = {
     for (const match of response.matchAll(SERVICE_PROMISE_PATTERN)) {
       const serviceMatch = match[0];
       if (
+        !isCapabilityAssistance &&
         !isGenericBookingActionClaim(serviceMatch) &&
         !pricingFactLabelSupportsServiceClaim(
           serviceMatch,
