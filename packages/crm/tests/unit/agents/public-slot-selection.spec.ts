@@ -256,6 +256,16 @@ describe("public offered-slot selection", () => {
     });
   });
 
+  test("recovers combined name and phone when user answers name question with both", () => {
+    const turns = [
+      { role: "assistant", content: "What name should I use for the appointment?" },
+      { role: "user", content: "My name is John Doe, 214-555-0199" },
+    ];
+    const recovered = recoverPublicBookingFieldsFromTurns(turns);
+    assert.equal(recovered.fullName, "John Doe");
+    assert.equal(recovered.phone, "214-555-0199");
+  });
+
   test("recovers natural public-chat name, phone, address, and service", () => {
     const fields = recoverPublicBookingFieldsFromTurns([
       {

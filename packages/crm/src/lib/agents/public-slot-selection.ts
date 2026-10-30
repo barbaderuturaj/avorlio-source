@@ -495,7 +495,23 @@ export function recoverPublicBookingFieldsFromTurns(
       ) &&
       answer.length <= 120
     ) {
-      recovered.fullName = answer;
+      const phoneCandidate = normalizePhoneCandidate(answer);
+      const emailCandidate = answer.match(/\b[^\s@]+@[^\s@]+\.[^\s@]+\b/)?.[0];
+      if (phoneCandidate && !recovered.phone) {
+        recovered.phone = phoneCandidate;
+      }
+      if (emailCandidate && !recovered.email) {
+        recovered.email = emailCandidate;
+      }
+      let cleanedName = answer;
+      if (phoneCandidate) {
+        cleanedName = stripPhoneFromAnswer(cleanedName, phoneCandidate) || cleanedName;
+      }
+      if (emailCandidate) {
+        cleanedName = cleanedName.replace(emailCandidate, "").trim();
+      }
+      cleanedName = cleanedName.replace(/^(?:my\s+name\s+is|i(?:'m|\s+am)|name\s*[:=]|it(?:'s|\s+is))\s+/i, "").trim();
+      recovered.fullName = cleanedName || answer;
     }
 
     const asksForPhone = /\b(?:phone|mobile|telephone)\b/i.test(question);
