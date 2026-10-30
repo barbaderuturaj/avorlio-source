@@ -203,12 +203,7 @@ function renderEmbedScript(input: {
   orgName: string;
   logoUrl: string | null;
 }): string {
-  // bodyFontStack is the CSS font-family value the panel uses. The
-  // workspace's body font (from the archetype OR stored theme.fontFamily)
-  // wins; system fallbacks catch the case where the font failed to load
-  // (offline operator, Fontshare font not injected, etc.) so text is
-  // always legible. Single quotes around the family name handle multi-word
-  // names like "Cabinet Grotesk" or "Playfair Display".
+  // bodyFontStack is the CSS font-family value the panel uses.
   const bodyFontStack = `'${input.tokens.bodyFont}',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif`;
   const headlineFontStack = `'${input.tokens.headlineFont}',${bodyFontStack}`;
   const config = {
@@ -225,10 +220,8 @@ function renderEmbedScript(input: {
     orgName: input.orgName,
     logoUrl: input.logoUrl,
   };
-  // The embed runs as an IIFE. Self-contained — no framework deps.
-  // Renders shadow-DOM-free for max compatibility (works inside iframes,
-  // email-builder canvases, etc.). Style namespaced with .sf-agent-* to
-  // avoid collisions.
+  // The embed runs as an IIFE inside an isolated Shadow Root (Shadow DOM).
+  // Complete CSS encapsulation prevents collision with host site CSS (e.g. WordPress, Webflow, Shopify).
   return `(function(){
   if (window.__sf_agent_loaded__) return;
   window.__sf_agent_loaded__ = true;
@@ -263,132 +256,117 @@ function renderEmbedScript(input: {
     } catch(e) {}
   }
 
-  // 2026-05-22 — inject Google Fonts link into host page BEFORE the
-  // panel CSS mounts, so the @font-face declarations are parsed by the
-  // time the bubble renders. Skipped when CFG.googleFontUrl is null
-  // (workspace uses Fontshare-only fonts; the embed falls through to
-  // the system stack instead of trying to load a Fontshare license).
-  // De-duped via a unique data-attr so loading multiple embeds on the
-  // same page doesn't insert N identical link tags.
-  if (CFG.googleFontUrl && !document.querySelector('link[data-sf-agent-fonts="1"]')) {
+  // 1. Shadow DOM Host container
+  var host = document.createElement("div");
+  host.id = "sf-agent-shadow-host";
+  host.style.cssText = "all:initial;position:fixed;bottom:0;right:0;z-index:2147483647;pointer-events:none;";
+  document.body.appendChild(host);
+  var shadow = host.attachShadow({ mode: "open" });
+
+  if (CFG.googleFontUrl) {
     var fontLink = document.createElement("link");
     fontLink.rel = "stylesheet";
     fontLink.href = CFG.googleFontUrl;
-    fontLink.setAttribute("data-sf-agent-fonts", "1");
-    document.head.appendChild(fontLink);
+    shadow.appendChild(fontLink);
   }
 
   var style = document.createElement("style");
   style.textContent = [
-    // v1.28.2 — bubble: subtle rest pulse → wakes attention without nagging
-    ".sf-agent-bubble{position:fixed;bottom:20px;right:20px;width:56px;height:56px;border-radius:50%;background:" + CFG.primaryColor + ";color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.15),0 1px 4px rgba(0,0,0,0.08);z-index:2147483646;font-family:" + CFG.bodyFontStack + ";border:none;transition:transform .2s cubic-bezier(.34,1.56,.64,1),box-shadow .2s ease}",
-    ".sf-agent-bubble:hover{transform:scale(1.08)}",
-    ".sf-agent-bubble:active{transform:scale(.95)}",
+    "*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}",
+    ":host{font-family:" + CFG.bodyFontStack + ";-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}",
+    // 21st.dev Launcher: Sleek floating pill button with pulsing emerald status ring
+    ".sf-agent-bubble{position:fixed;bottom:20px;right:20px;height:48px;padding:0 18px 0 14px;border-radius:9999px;background:" + CFG.primaryColor + ";color:#fff;display:flex;align-items:center;gap:10px;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,0.18),0 2px 6px rgba(0,0,0,0.08);border:none;font-family:" + CFG.headlineFontStack + ";font-size:14px;font-weight:600;letter-spacing:0.01em;pointer-events:auto;transition:transform .28s cubic-bezier(.34,1.56,.64,1),box-shadow .22s ease;user-select:none}",
+    ".sf-agent-bubble:hover{transform:scale(1.04) translateY(-2px);box-shadow:0 12px 32px rgba(0,0,0,0.22),0 4px 10px rgba(0,0,0,0.1)}",
+    ".sf-agent-bubble:active{transform:scale(.96) translateY(0)}",
     ".sf-agent-bubble:focus-visible{outline:2px solid " + CFG.primaryColor + ";outline-offset:3px}",
-    // Panel: spring slide-up reveal. Hidden = opacity 0 + translateY(8px) + scale(.98)
-    // 2026-05-22 — font-family flipped from hardcoded -apple-system stack
-    // to CFG.bodyFontStack so the workspace's archetype/stored font wins
-    // (with the same -apple-system stack as fallback when the font
-    // doesn't load).
-    ".sf-agent-panel{position:fixed;bottom:88px;right:20px;width:380px;max-width:calc(100vw - 40px);height:560px;max-height:calc(100vh - 120px);background:#fff;border-radius:16px;box-shadow:0 16px 48px rgba(0,0,0,0.18),0 4px 12px rgba(0,0,0,0.08);z-index:2147483647;display:flex;flex-direction:column;overflow:hidden;font-family:" + CFG.bodyFontStack + ";opacity:0;transform:translateY(8px) scale(.98);pointer-events:none;transition:opacity .22s ease,transform .28s cubic-bezier(.34,1.56,.64,1)}",
+    ".sf-agent-status-pulse{position:relative;width:12px;height:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}",
+    ".sf-agent-pulse-dot{width:8px;height:8px;background:#10b981;border-radius:50%;z-index:2;box-shadow:0 0 8px #10b981}",
+    ".sf-agent-pulse-ring{position:absolute;width:16px;height:16px;border-radius:50%;background:rgba(16,185,129,0.5);animation:sf-agent-pulse 2s infinite cubic-bezier(0.4,0,0.6,1)}",
+    "@keyframes sf-agent-pulse{0%{transform:scale(0.6);opacity:1}100%{transform:scale(2);opacity:0}}",
+    ".sf-agent-launcher-label{white-space:nowrap}",
+    ".sf-agent-launcher-icon{display:flex;align-items:center;margin-left:2px}",
+    // Panel: Frosted glassmorphism + spring reveal
+    ".sf-agent-panel{position:fixed;bottom:80px;right:20px;width:390px;max-width:calc(100vw - 32px);height:580px;max-height:calc(100vh - 100px);background:rgba(255,255,255,0.96);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid rgba(0,0,0,0.08);border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,0.16),0 4px 16px rgba(0,0,0,0.06);display:flex;flex-direction:column;overflow:hidden;font-family:" + CFG.bodyFontStack + ";opacity:0;transform:translateY(12px) scale(.96);pointer-events:none;transition:opacity .22s ease,transform .28s cubic-bezier(.34,1.56,.64,1)}",
     ".sf-agent-panel.open{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}",
-    // Mobile: full-screen below sm. Bigger touch targets, no rounded corners.
-    "@media (max-width:640px){.sf-agent-panel{bottom:0;right:0;left:0;top:0;width:100%;max-width:100%;height:100%;max-height:100%;border-radius:0}.sf-agent-bubble{bottom:16px;right:16px}}",
-    "@media (prefers-reduced-motion:reduce){.sf-agent-panel,.sf-agent-bubble{transition:none}}",
-    ".sf-agent-header{padding:14px 16px;background:" + CFG.primaryColor + ";color:#fff;display:flex;justify-content:space-between;align-items:center;gap:8px}",
+    "@media (max-width:640px){.sf-agent-panel{bottom:0;right:0;left:0;top:0;width:100%;max-width:100%;height:100%;max-height:100%;border-radius:0}.sf-agent-bubble{bottom:16px;right:16px;width:52px;height:52px;padding:0;justify-content:center}.sf-agent-launcher-label{display:none}}",
+    "@media (prefers-reduced-motion:reduce){.sf-agent-panel,.sf-agent-bubble,.sf-agent-msg{transition:none;animation:none}}",
+    // Header
+    ".sf-agent-header{padding:12px 16px;background:rgba(255,255,255,0.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid rgba(0,0,0,0.06);color:#0f172a;display:flex;justify-content:space-between;align-items:center;gap:10px}",
     ".sf-agent-header-left{display:flex;align-items:center;gap:10px;min-width:0}",
-    ".sf-agent-logo{width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;flex-shrink:0;overflow:hidden;font-family:" + CFG.headlineFontStack + "}",
+    ".sf-agent-logo{width:32px;height:32px;border-radius:10px;background:" + CFG.primaryColor + ";color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,0.1);font-family:" + CFG.headlineFontStack + "}",
     ".sf-agent-logo img{width:100%;height:100%;object-fit:cover}",
-    // 2026-05-22 — brand name in header uses the archetype's headline
-    // font so a clinical-trust dental gets Cabinet-Grotesk-styled name
-    // while a bold-urgency plumber gets Outfit.
-    ".sf-agent-header strong{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:" + CFG.headlineFontStack + "}",
-    ".sf-agent-header-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}",
-    ".sf-agent-new-chat{background:transparent;border:none;color:#fff;cursor:pointer;font-size:12px;padding:6px 8px;opacity:.9;border-radius:6px;font-family:inherit}",
-    ".sf-agent-new-chat:hover{opacity:1;background:rgba(255,255,255,.12)}",
-    ".sf-agent-new-chat:focus-visible{outline:2px solid #fff;outline-offset:1px}",
-    ".sf-agent-close{background:transparent;border:none;color:#fff;cursor:pointer;font-size:24px;padding:4px 8px;opacity:.85;border-radius:6px;line-height:1}",
-    ".sf-agent-close:hover{opacity:1;background:rgba(255,255,255,.12)}",
-    ".sf-agent-close:focus-visible{outline:2px solid #fff;outline-offset:1px}",
-    // v1.40.11 — explicit overflow-x:hidden + min-width:0 so a long
-    // unbreakable token in an assistant reply (URL, code block, long
-    // ID) can't push the panel into horizontal scroll on mobile. min-width:0
-    // overrides the flex-default min-width:auto which would otherwise
-    // refuse to shrink below content size.
-    // 2026-05-22 — message scroll background pulls from the archetype
-    // (warm cream for editorial-warm, clean white for bold-urgency,
-    // warm cream for cinematic-aspirational, etc.) so the panel surface
-    // matches the workspace's brand tone instead of always being #f7f7f5.
-    ".sf-agent-messages{flex:1;overflow-y:auto;overflow-x:hidden;min-width:0;padding:16px;display:flex;flex-direction:column;gap:10px;background:" + CFG.backgroundColor + ";scroll-behavior:smooth}",
-    // v1.40.11 — overflow-wrap:anywhere + min-width:0 so long URLs,
-    // long emails, long tokens wrap inside the bubble instead of
-    // overflowing the panel width on mobile.
+    ".sf-agent-header-info{min-width:0;display:flex;flex-direction:column}",
+    ".sf-agent-header-title{font-size:14px;font-weight:700;color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:" + CFG.headlineFontStack + "}",
+    ".sf-agent-header-status{display:flex;align-items:center;gap:5px;font-size:11px;color:#10b981;font-weight:500}",
+    ".sf-agent-online-dot{width:6px;height:6px;background:#10b981;border-radius:50%;box-shadow:0 0 6px #10b981}",
+    ".sf-agent-header-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}",
+    ".sf-agent-new-chat{background:rgba(0,0,0,0.05);border:1px solid rgba(0,0,0,0.06);color:#334155;cursor:pointer;font-size:11px;font-weight:500;padding:5px 10px;border-radius:9999px;font-family:inherit;transition:all .15s ease}",
+    ".sf-agent-new-chat:hover{background:rgba(0,0,0,0.1);color:#0f172a}",
+    ".sf-agent-new-chat:focus-visible{outline:2px solid " + CFG.primaryColor + ";outline-offset:1px}",
+    ".sf-agent-close{background:transparent;border:none;color:#64748b;cursor:pointer;font-size:22px;padding:2px 8px;border-radius:6px;line-height:1;transition:all .15s ease}",
+    ".sf-agent-close:hover{color:#0f172a;background:rgba(0,0,0,0.05)}",
+    ".sf-agent-close:focus-visible{outline:2px solid " + CFG.primaryColor + ";outline-offset:1px}",
+    // Message container
+    ".sf-agent-messages{flex:1;overflow-y:auto;overflow-x:hidden;min-width:0;padding:16px;display:flex;flex-direction:column;gap:12px;background:" + CFG.backgroundColor + ";scroll-behavior:smooth}",
     ".sf-agent-msg{max-width:85%;min-width:0;padding:10px 14px;border-radius:16px;font-size:14px;line-height:1.5;word-wrap:break-word;overflow-wrap:anywhere;animation:sf-agent-msg-in .22s cubic-bezier(.34,1.56,.64,1)}",
-    "@keyframes sf-agent-msg-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}",
-    "@media (prefers-reduced-motion:reduce){.sf-agent-msg{animation:none}}",
-    ".sf-agent-msg.user{align-self:flex-end;background:" + CFG.primaryColor + ";color:#fff;border-bottom-right-radius:6px}",
-    // 2026-05-22 — assistant bubble text + border pulled from archetype
-    // text/border tokens; near-black still common but archetype-specific
-    // (e.g., editorial-warm uses #1f1c19, brutalist uses #0a0a0a).
-    ".sf-agent-msg.assistant{align-self:flex-start;background:#fff;color:" + CFG.textColor + ";border-bottom-left-radius:6px;border:1px solid " + CFG.borderColor + "}",
-    ".sf-agent-msg.system{align-self:center;color:#888;font-size:12px;font-style:italic;background:transparent;border:none;padding:4px 10px}",
-    // Markdown styles inside assistant messages
+    "@keyframes sf-agent-msg-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}",
+    ".sf-agent-msg.user{align-self:flex-end;background:" + CFG.primaryColor + ";color:#fff;border-bottom-right-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,0.08)}",
+    ".sf-agent-msg.assistant{align-self:flex-start;background:#fff;color:" + CFG.textColor + ";border-bottom-left-radius:4px;border:1px solid " + CFG.borderColor + ";box-shadow:0 2px 8px rgba(0,0,0,0.04)}",
+    ".sf-agent-msg.system{align-self:center;color:#64748b;font-size:12px;background:rgba(0,0,0,0.04);border-radius:9999px;padding:4px 12px;border:none}",
+    // Markdown formatting
     ".sf-agent-msg.assistant strong{font-weight:600;color:inherit}",
     ".sf-agent-msg.assistant em{font-style:italic}",
     ".sf-agent-msg.assistant a{color:" + CFG.primaryColor + ";text-decoration:underline}",
-    ".sf-agent-msg.assistant code{background:#f0f0ec;padding:1px 5px;border-radius:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}",
-    ".sf-agent-msg.assistant ul{margin:6px 0;padding-left:20px}",
+    ".sf-agent-msg.assistant code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}",
+    ".sf-agent-msg.assistant ul{margin:6px 0;padding-left:18px}",
     ".sf-agent-msg.assistant li{margin:2px 0}",
-    ".sf-agent-typing{align-self:flex-start;color:#888;font-size:13px;padding:6px 12px;display:flex;gap:4px}",
-    ".sf-agent-typing span{width:6px;height:6px;background:#bbb;border-radius:50%;animation:sf-agent-typing-bounce 1.2s infinite}",
-    ".sf-agent-typing span:nth-child(2){animation-delay:.15s}",
-    ".sf-agent-typing span:nth-child(3){animation-delay:.3s}",
+    // Polished typing indicator with status text
+    ".sf-agent-typing{align-self:flex-start;background:#fff;border:1px solid rgba(0,0,0,0.08);border-radius:14px;padding:8px 14px;display:inline-flex;align-items:center;gap:8px;font-size:12px;color:#64748b;box-shadow:0 2px 6px rgba(0,0,0,0.04);animation:sf-agent-msg-in .2s ease}",
+    ".sf-agent-typing-dots{display:inline-flex;gap:4px;align-items:center}",
+    ".sf-agent-typing-dots span{width:6px;height:6px;background:" + CFG.primaryColor + ";border-radius:50%;animation:sf-agent-typing-bounce 1.2s infinite ease-in-out}",
+    ".sf-agent-typing-dots span:nth-child(2){animation-delay:.18s}",
+    ".sf-agent-typing-dots span:nth-child(3){animation-delay:.36s}",
     "@keyframes sf-agent-typing-bounce{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-4px)}}",
-    // 2026-05-22 — form divider uses archetype border token so the
-    // panel's transition from messages to input reads consistent with
-    // the brand (warm border for editorial-warm, hard near-black for
-    // brutalist, soft cream for cinematic-aspirational, etc.).
+    ".sf-agent-typing-text{font-size:12px;color:#64748b;font-weight:500}",
+    // 1-Tap Quick Action Chips
+    ".sf-agent-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px;background:rgba(248,250,252,0.95);border-top:1px solid rgba(0,0,0,0.06);transition:all .2s ease}",
+    ".sf-agent-chip{background:#fff;border:1px solid rgba(0,0,0,0.1);color:#334155;border-radius:9999px;padding:6px 12px;font-size:12px;font-weight:500;cursor:pointer;font-family:inherit;transition:all .18s cubic-bezier(.34,1.56,.64,1);box-shadow:0 1px 3px rgba(0,0,0,0.04);white-space:nowrap}",
+    ".sf-agent-chip:hover{border-color:" + CFG.primaryColor + ";color:" + CFG.primaryColor + ";transform:translateY(-1px);box-shadow:0 4px 10px rgba(0,0,0,0.08)}",
+    ".sf-agent-chip:active{transform:scale(.97)}",
+    // Input form
     ".sf-agent-form{display:flex;gap:8px;padding:12px;border-top:1px solid " + CFG.borderColor + ";background:#fff;align-items:flex-end}",
-    // v1.40.8 — explicit color + background on .sf-agent-input. Pre-1.40.8
-    // the input had no color rule and inherited from the host page's
-    // color: var(--sf-text). On workspaces whose stored theme is dark
-    // (e.g. operators who customized) or when the host page's CSS sets
-    // color globally, typed characters rendered white-on-white and were
-    // invisible. Hardcoding both color and background isolates the chat
-    // widget from host-page CSS — the input is always readable.
-    // 2026-05-22 — input border + text color now archetype-driven; the
-    // input still has an explicit color/background to defend against
-    // host-page color cascades (the v1.40.8 fix), it's just no longer
-    // hardcoded to #111.
-    ".sf-agent-input{flex:1;padding:10px 14px;border:1px solid " + CFG.borderColor + ";border-radius:12px;font-size:14px;outline:none;font-family:inherit;resize:none;max-height:120px;line-height:1.4;transition:border-color .15s;color:" + CFG.textColor + ";background:#fff;-webkit-text-fill-color:" + CFG.textColor + "}",
-    ".sf-agent-input::placeholder{color:#999;opacity:1}",
-    ".sf-agent-input:focus{border-color:" + CFG.primaryColor + "}",
-    // 2026-05-22 — send button uses headline font for brand consistency
-    // (the headline font is the archetype's "voice" — Outfit for trades,
-    // Cabinet Grotesk for clinical, etc.).
+    ".sf-agent-input{flex:1;padding:10px 14px;border:1px solid " + CFG.borderColor + ";border-radius:12px;font-size:14px;outline:none;font-family:inherit;resize:none;max-height:120px;line-height:1.4;transition:border-color .15s,box-shadow .15s;color:" + CFG.textColor + ";background:#fff;-webkit-text-fill-color:" + CFG.textColor + "}",
+    ".sf-agent-input::placeholder{color:#94a3b8;opacity:1}",
+    ".sf-agent-input:focus{border-color:" + CFG.primaryColor + ";box-shadow:0 0 0 3px rgba(0,0,0,0.05)}",
     ".sf-agent-send{padding:10px 16px;background:" + CFG.primaryColor + ";color:#fff;border:none;border-radius:12px;cursor:pointer;font-size:14px;font-weight:600;height:42px;flex-shrink:0;transition:transform .12s ease,opacity .15s ease;font-family:" + CFG.headlineFontStack + "}",
     ".sf-agent-send:hover:not(:disabled){transform:translateY(-1px)}",
     ".sf-agent-send:active:not(:disabled){transform:translateY(0) scale(.97)}",
     ".sf-agent-send:focus-visible{outline:2px solid " + CFG.primaryColor + ";outline-offset:2px}",
     ".sf-agent-send:disabled{opacity:.5;cursor:not-allowed}",
-    ".sf-agent-footer{padding:8px 12px;text-align:center;font-size:11px;color:#999;border-top:1px solid #f0f0ec;background:#fff}",
-    ".sf-agent-footer a{color:#999}",
     ".sf-agent-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}"
   ].join("");
-  document.head.appendChild(style);
+  shadow.appendChild(style);
 
   var bubble = document.createElement("button");
   bubble.className = "sf-agent-bubble";
-  bubble.setAttribute("aria-label", "Open chat");
+  bubble.setAttribute("aria-label", "Open 24/7 AI Dispatch Chat");
   bubble.setAttribute("aria-expanded", "false");
-  bubble.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9h8"/><path d="M8 13h6"/><path d="M9 18h-3a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-3l-3 3l-3 -3z"/></svg>';
+  bubble.innerHTML = [
+    '<div class="sf-agent-status-pulse">',
+    '<span class="sf-agent-pulse-ring"></span>',
+    '<span class="sf-agent-pulse-dot"></span>',
+    '</div>',
+    '<span class="sf-agent-launcher-label">24/7 AI Dispatch</span>',
+    '<span class="sf-agent-launcher-icon">',
+    '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>',
+    '</span>'
+  ].join("");
 
   var panel = document.createElement("div");
   panel.className = "sf-agent-panel";
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", "Chat with " + CFG.orgName);
-  panel.setAttribute("aria-modal", "false"); // operator's site behind stays interactive
-  // v1.28.2 — header with optional operator logo + brand name
+  panel.setAttribute("aria-modal", "false");
   var logoMarkup = CFG.logoUrl
     ? '<span class="sf-agent-logo"><img src="' + escapeAttr(CFG.logoUrl) + '" alt="" /></span>'
     : '<span class="sf-agent-logo">' + escapeHtml(CFG.orgName.charAt(0).toUpperCase()) + '</span>';
@@ -396,7 +374,10 @@ function renderEmbedScript(input: {
     '<div class="sf-agent-header">',
     '<div class="sf-agent-header-left">',
     logoMarkup,
-    '<strong>' + escapeHtml(CFG.orgName) + '</strong>',
+    '<div class="sf-agent-header-info">',
+    '<strong class="sf-agent-header-title">' + escapeHtml(CFG.orgName) + '</strong>',
+    '<div class="sf-agent-header-status"><span class="sf-agent-online-dot"></span><span>24/7 Live AI Dispatch</span></div>',
+    '</div>',
     '</div>',
     '<div class="sf-agent-header-actions">',
     '<button class="sf-agent-new-chat" aria-label="Start a new chat" type="button">New chat</button>',
@@ -404,6 +385,11 @@ function renderEmbedScript(input: {
     '</div>',
     '</div>',
     '<div class="sf-agent-messages" id="sf-agent-msgs" role="log" aria-live="polite" aria-relevant="additions"></div>',
+    '<div class="sf-agent-chips" id="sf-agent-chips">',
+    '<button class="sf-agent-chip" type="button" data-msg="I\\\'d like to check appointment availability. What times are open?">📅 Book Service Slot</button>',
+    '<button class="sf-agent-chip" type="button" data-msg="I need an AC / furnace diagnostic. What is your earliest opening?">❄️ AC / Furnace Diagnostic</button>',
+    '<button class="sf-agent-chip" type="button" data-msg="What are your service pricing and maintenance plans?">💰 Pricing &amp; Maintenance</button>',
+    '</div>',
     '<form class="sf-agent-form" id="sf-agent-form" autocomplete="off">',
     '<label for="sf-agent-input" class="sf-agent-sr">Message</label>',
     '<textarea class="sf-agent-input" id="sf-agent-input" rows="1" placeholder="Type a message..." aria-label="Type a message"></textarea>',
@@ -414,21 +400,12 @@ function renderEmbedScript(input: {
   function escapeHtml(s){return String(s).replace(/[&<>"']/g, function(c){return ({"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;","'":"&#39;"})[c];});}
   function escapeAttr(s){return escapeHtml(s);}
 
-  // v1.28.2 — minimal inline-markdown renderer. Handles **bold**, *italic*,
-  // \`code\`, [text](url), - bullet lists, and line breaks. Output is HTML —
-  // we escapeHtml() FIRST then re-inject sanctioned tags. Links are
-  // hardened with rel=noopener target=_blank. No raw HTML survives.
   function renderMarkdown(text){
     var safe = escapeHtml(text);
-    // Code spans: \`x\` -> <code>x</code>
     safe = safe.replace(/\`([^\`\\n]+)\`/g, '<code>$1</code>');
-    // Bold: **x** -> <strong>x</strong>
     safe = safe.replace(/\\*\\*([^*\\n]+)\\*\\*/g, '<strong>$1</strong>');
-    // Italic: *x* -> <em>x</em> (only when not adjacent to letters)
     safe = safe.replace(/(^|[^*\\w])\\*([^*\\n]+)\\*(?!\\w)/g, '$1<em>$2</em>');
-    // Links: [text](https://...) — only http/https
     safe = safe.replace(/\\[([^\\]\\n]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-    // Bullet lists: lines starting with "- " group into <ul>
     var lines = safe.split("\\n");
     var out = [];
     var inList = false;
@@ -444,7 +421,6 @@ function renderEmbedScript(input: {
       }
     }
     if (inList) out.push("</ul>");
-    // Line breaks: convert remaining \\n to <br>
     return out.join("\\n").replace(/\\n/g, "<br>");
   }
 
@@ -454,13 +430,12 @@ function renderEmbedScript(input: {
   var sendBtn = panel.querySelector(".sf-agent-send");
   var closeBtn = panel.querySelector(".sf-agent-close");
   var newChatBtn = panel.querySelector(".sf-agent-new-chat");
+  var chipsEl = panel.querySelector("#sf-agent-chips");
 
   function appendMessage(role, content){
     var el = document.createElement("div");
     el.className = "sf-agent-msg " + role;
     if (role === "assistant" && content){
-      // v1.28.2 — markdown rendering for agent responses (links, bold,
-      // bullets, code spans). User + system messages stay as plain text.
       el.innerHTML = renderMarkdown(content);
     } else {
       el.textContent = content;
@@ -473,14 +448,13 @@ function renderEmbedScript(input: {
   function appendTyping(){
     var el = document.createElement("div");
     el.className = "sf-agent-typing";
-    el.setAttribute("aria-label", "Agent is typing");
-    el.innerHTML = "<span></span><span></span><span></span>";
+    el.setAttribute("aria-label", "Agent is checking availability");
+    el.innerHTML = '<span class="sf-agent-typing-dots"><span></span><span></span><span></span></span><span class="sf-agent-typing-text">Checking calendar availability...</span>';
     msgsEl.appendChild(el);
     msgsEl.scrollTop = msgsEl.scrollHeight;
     return el;
   }
 
-  // v1.28.2 — auto-grow textarea up to max-height
   function autoGrow(el){
     el.style.height = "auto";
     el.style.height = Math.min(el.scrollHeight, 120) + "px";
@@ -493,6 +467,9 @@ function renderEmbedScript(input: {
       appendMessage("assistant", CFG.greeting);
       if (restoredConversation) {
         appendMessage("system", "Continuing your recent chat. Choose New chat to start over.");
+        if (chipsEl) chipsEl.style.display = "none";
+      } else {
+        if (chipsEl) chipsEl.style.display = "flex";
       }
     }
     setTimeout(function(){ inputEl.focus(); }, 100);
@@ -505,17 +482,35 @@ function renderEmbedScript(input: {
 
   bubble.addEventListener("click", openPanel);
   closeBtn.addEventListener("click", closePanel);
+
+  // Fix: "New chat" removes localStorage CONVERSATION_KEY and nulls conversationId
   newChatBtn.addEventListener("click", function(){
     if (sending) return;
+    try {
+      localStorage.removeItem(CONVERSATION_KEY);
+    } catch(e) {}
+    conversationId = null;
     startNewConversation = true;
     restoredConversation = false;
     msgsEl.innerHTML = "";
     appendMessage("assistant", CFG.greeting);
-    appendMessage("system", "New chat ready.");
+    if (chipsEl) chipsEl.style.display = "flex";
     inputEl.focus();
   });
 
-  // v1.28.2 — Esc closes panel; Enter sends, Shift+Enter newline
+  // 1-Tap Quick Action Chips handler
+  if (chipsEl) {
+    chipsEl.addEventListener("click", function(e){
+      var btn = e.target.closest(".sf-agent-chip");
+      if (!btn || sending) return;
+      var chipMsg = btn.getAttribute("data-msg");
+      if (chipMsg) {
+        inputEl.value = chipMsg;
+        formEl.requestSubmit();
+      }
+    });
+  }
+
   document.addEventListener("keydown", function(e){
     if (e.key === "Escape" && panel.classList.contains("open")){
       closePanel();
@@ -529,30 +524,21 @@ function renderEmbedScript(input: {
     }
   });
 
-  // v1.40.11 — sending flag prevents double-submit without disabling
-  // the input. Pre-1.40.11 we set inputEl.disabled = true during send,
-  // which on iOS Safari dismisses the soft keyboard. The later
-  // inputEl.focus() call (outside a user gesture context) couldn't
-  // reopen it, so the user had to tap the input again to send another
-  // message. Mobile UX death.
-  // Fix: leave the input enabled (keyboard stays up, focus preserved).
-  // Disable the send button instead — gives visual feedback that the
-  // send is in flight without breaking the input.
   var sending = false;
 
   formEl.addEventListener("submit", async function(e){
     e.preventDefault();
-    if (sending) return; // ignore re-submits while a turn is in flight
+    if (sending) return;
     var msg = inputEl.value.trim();
     if (!msg) return;
     sending = true;
     inputEl.value = "";
-    inputEl.style.height = "auto"; // reset textarea height after send
-    if (sendBtn) sendBtn.disabled = true; // visual feedback, no keyboard impact
+    inputEl.style.height = "auto";
+    if (chipsEl) chipsEl.style.display = "none";
+    if (sendBtn) sendBtn.disabled = true;
     appendMessage("user", msg);
     var typing = appendTyping();
     try {
-      // v1.26.2 — request SSE stream for typewriter effect.
       var res = await fetch(CFG.turnUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Accept": "text/event-stream" },
@@ -570,7 +556,6 @@ function renderEmbedScript(input: {
       });
       var ctype = (res.headers.get("content-type") || "").toLowerCase();
       if (ctype.indexOf("text/event-stream") === -1) {
-        // Server fell back to JSON (older route, error, etc.)
         var data = await res.json();
         if (data.conversation_id) persistConversationId(data.conversation_id);
         typing.remove();
@@ -578,13 +563,6 @@ function renderEmbedScript(input: {
           data.message || "Something went wrong. Please try again.");
         return;
       }
-      // SSE consumer ─────────────────────────────────────────────────
-      // v1.28.2 — accumulate raw text + re-render markdown on each delta.
-      // Re-rendering on every chunk keeps responses cheap (responses are
-      // <600 chars typically) AND ensures bold/links/bullets resolve as
-      // soon as the closing token streams in. ARIA-live=polite on the
-      // messages region announces the final assistant response to AT
-      // users without spamming on every token.
       typing.remove();
       var assistantEl = appendMessage("assistant", "");
       assistantEl.dataset.streaming = "true";
@@ -598,7 +576,6 @@ function renderEmbedScript(input: {
         if (step.done) break;
         buffer += decoder.decode(step.value, { stream: true });
         var lines = buffer.split("\\n");
-        // keep last partial line in buffer
         buffer = lines.pop() || "";
         for (var i = 0; i < lines.length; i++) {
           var line = lines[i];
@@ -617,7 +594,6 @@ function renderEmbedScript(input: {
                 msgsEl.scrollTop = msgsEl.scrollHeight;
               } else if (currentEvent === "done") {
                 if (json.conversation_id) persistConversationId(json.conversation_id);
-                // Final markdown re-render to catch any partial-token edges
                 if (assistantText){
                   assistantEl.innerHTML = renderMarkdown(assistantText);
                 }
@@ -627,9 +603,7 @@ function renderEmbedScript(input: {
                   appendMessage("system", "Connection issue. Please try again.");
                 }
               }
-            } catch (parseErr) {
-              // ignore malformed event chunk
-            }
+            } catch (parseErr) {}
           }
         }
       }
@@ -642,18 +616,13 @@ function renderEmbedScript(input: {
       typing.remove();
       appendMessage("system", "Connection issue. Please try again.");
     } finally {
-      // v1.40.11 — re-enable button only. Don't toggle inputEl.disabled
-      // and don't call inputEl.focus() — on iOS the programmatic focus
-      // call (outside a user gesture) doesn't reopen the keyboard. The
-      // input was never disabled, so focus + keyboard are preserved
-      // naturally. User can type the next message immediately.
       sending = false;
       if (sendBtn) sendBtn.disabled = false;
     }
   });
 
-  document.body.appendChild(bubble);
-  document.body.appendChild(panel);
+  shadow.appendChild(bubble);
+  shadow.appendChild(panel);
 })();
 `;
 }

@@ -134,7 +134,7 @@ export function composeCorrectionPrompt(failedValidatorNames: string[]): string 
   return (
     `[INTERNAL CORRECTION: your previous response was rejected. Address ALL of these:\n` +
     `${corrections}\n` +
-    `Don't acknowledge this correction message — just write the corrected response. Keep under 80 words.]`
+    `Don't acknowledge this correction message — just write the corrected response. Keep under 80 words. Respond in plain conversational text only without calling any tools.]`
   );
 }
 

@@ -301,6 +301,7 @@ export async function composeSystemPrompt(input: ComposeSystemPromptInput): Prom
   // claims after the grounded business context above.
   sections.push(
     `## Business-fact and operational truth boundary\n` +
+      `- EMERGENCY & AFTER-HOURS DIRECTIVE: When a visitor asks about emergency service, urgent repairs, or slots tonight/after hours, ALWAYS invoke the \`look_up_availability\` tool to check upcoming schedule openings. Never output "911", "emergency services", "right away", or "priority list". Offer the concrete open appointment slots returned by the tool.\n` +
       `- A handoff or escalation only proves that the request was recorded or passed to the team. Never promise when a person will respond (including "shortly", "soon", "today", "right away", or a specific callback time) unless an authoritative configured SLA explicitly supports it.\n` +
       `- A successful booking tool proves the booking result it returns. It does not prove that an email, SMS, calendar invite, or other notification was sent or will arrive; mention delivery only when the tool result explicitly reports successful delivery.\n` +
       `- Never invent staff identities, credentials, certifications, team composition, reviews, guarantees, discounts, speed or turnaround claims, performance or outcome claims, or efficiency claims. Use such claims only when they are explicitly supported by the business facts supplied in this prompt or by a successful tool result.`,
