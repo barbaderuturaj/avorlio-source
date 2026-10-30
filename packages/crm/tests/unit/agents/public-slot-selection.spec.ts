@@ -48,6 +48,9 @@ describe("public offered-slot selection", () => {
     assert.equal(matchedIso("option 1"), slots[0]!.iso);
     assert.equal(matchedIso("second"), slots[1]!.iso);
     assert.equal(matchedIso("third one"), slots[2]!.iso);
+    assert.equal(matchedIso("what about third one"), slots[2]!.iso);
+    assert.equal(matchedIso("how about the 3rd one"), slots[2]!.iso);
+    assert.equal(matchedIso("let's do the third one"), slots[2]!.iso);
   });
 
   test("supports a unique spoken time", () => {

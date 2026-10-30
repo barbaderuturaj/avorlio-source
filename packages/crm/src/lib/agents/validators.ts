@@ -326,10 +326,35 @@ const ACTION_PATTERNS: ActionPattern[] = [
   },
 ];
 
+/**
+ * Detects whether a response clause is an intake question or booking bridge offer,
+ * such as asking for name/phone to complete an appointment, or asking if the customer
+ * would like to check availability / schedule an on-site diagnosis or inspection.
+ */
+function isSlotSelectionOrIntake(response: string, userMessage?: string): boolean {
+  const normalized = normalizeSlotText(response);
+  const isAskingIntakeFields =
+    /\b(name|phone|email|number|address|contact info|details)\b/i.test(normalized) &&
+    /\b(to (?:book|schedule|set up|confirm|hold)|for (?:the |your |this )?(?:appointment|booking|slot|visit)|can i have|could you (?:please )?(?:provide|share|give)|what is your|what name|what phone)\b/i.test(normalized);
+
+  const isCheckingAvailabilityOffer =
+    /\b(?:would you like|shall (?:we|i)|can check|happy to check|like me to check)\b.*\b(?:check|look up)\b.*\b(?:open |available )?(?:appointments?|schedule|availability|openings?|slots?|times?)\b/i.test(normalized);
+
+  return isAskingIntakeFields || isCheckingAvailabilityOffer;
+}
+
+function isDiagnosticOrSchedulingOffer(claimText: string, fullResponse: string): boolean {
+  const normalizedFull = normalizeSlotText(fullResponse);
+  return (
+    /\b(?:check|look up)\b.*\b(?:appointments?|schedule|availability|openings?|slots?)\b.*\b(?:inspect|diagnos|fix)\b/i.test(normalizedFull) ||
+    /\b(?:would you like|like me to)\b.*\bcheck\b.*\bappointments?\b/i.test(normalizedFull)
+  );
+}
+
 const noHallucinatedStateChange: Validator = {
   name: "no_hallucinated_state_change",
   severity: "critical",
-  run: ({ response, turnToolCalls, turnToolResults, recentSuccessfulTools }) => {
+  run: ({ response, userMessage, turnToolCalls, turnToolResults, recentSuccessfulTools }) => {
     const calls = turnToolCalls ?? [];
     const results = turnToolResults ?? [];
 
@@ -349,9 +374,14 @@ const noHallucinatedStateChange: Validator = {
       successfulToolNames.add(name);
     }
 
+    const isIntakeOrOffer = isSlotSelectionOrIntake(response, userMessage);
     const failures: string[] = [];
     for (const action of ACTION_PATTERNS) {
       if (!action.pattern.test(response)) continue;
+      if (isIntakeOrOffer && action.requiredToolName === "book_appointment") {
+        const assertsCompleted = /\b(you'?re (now |all )?(booked|scheduled)|appointment (has been |is )?(booked|scheduled|confirmed)|i'?ve booked|booking (is )?confirmed)\b/i.test(response);
+        if (!assertsCompleted) continue;
+      }
       if (!successfulToolNames.has(action.requiredToolName)) {
         failures.push(action.label);
       }
@@ -858,6 +888,7 @@ const noUnbackedOperationalPromises: Validator = {
         failures.push(claim.label);
       }
     }
+    const isIntakeOrOffer = isSlotSelectionOrIntake(response, userMessage);
     for (const claim of ESCALATION_TIMING_OR_CALLBACK_CLAIMS) {
       const match = response.match(claim.pattern)?.[0];
       if (!match) continue;
@@ -870,8 +901,13 @@ const noUnbackedOperationalPromises: Validator = {
         SAFETY_HAZARD_PATTERN.test(userMessage) &&
         EMERGENCY_SERVICE_ADVICE_PATTERN.test(response);
 
+      const isConversationalIntake =
+        isIntakeOrOffer &&
+        (claim.label === "contact offer" || claim.label === "callback offer");
+
       if (
         !isHazardSafetyTiming &&
+        !isConversationalIntake &&
         !toolOutputExplicitlySupports(match, escalationOutputs)
       ) {
         failures.push(claim.label);
@@ -889,8 +925,17 @@ const noUnbackedOperationalPromises: Validator = {
         SAFETY_HAZARD_PATTERN.test(userMessage) &&
         EMERGENCY_SERVICE_ADVICE_PATTERN.test(response);
 
+      const isConversationalIntake =
+        isIntakeOrOffer &&
+        (claim.label === "operational offer" ||
+          claim.label === "i can operational promise" ||
+          claim.label === "we can operational promise" ||
+          claim.label === "callback/contact promise" ||
+          claim.label === "send/dispatch someone");
+
       if (
         !isHazardSafetyTiming &&
+        !isConversationalIntake &&
         !isGenericBookingArrangeResponse(response, match) &&
         !toolOutputExplicitlySupports(match, escalationOutputs)
       ) {
@@ -916,6 +961,9 @@ const noUnbackedOperationalPromises: Validator = {
         ) &&
         !serviceMentionIsSupported(serviceMatch, soul?.services)
       ) {
+        if (isDiagnosticOrSchedulingOffer(serviceMatch, response)) {
+          continue;
+        }
         failures.push("unsupported service promise");
       }
     }

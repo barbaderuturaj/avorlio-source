@@ -226,7 +226,7 @@ function renderEmbedScript(input: {
   if (window.__sf_agent_loaded__) return;
   window.__sf_agent_loaded__ = true;
   var CFG = ${JSON.stringify(config)};
-  var SESSION_KEY = "sf_agent_session_" + (CFG.turnUrl.split("/turn")[0].split("/").pop() || "default");
+  var SESSION_KEY = "sf_agent_v3_session_" + (CFG.turnUrl.split("/turn")[0].split("/").pop() || "default");
   var CONVERSATION_KEY = SESSION_KEY + "_conversation";
   var sessionId = (function(){
     try {
@@ -274,22 +274,28 @@ function renderEmbedScript(input: {
   style.textContent = [
     "*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}",
     ":host{font-family:" + CFG.bodyFontStack + ";-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}",
-    // 21st.dev Launcher: Sleek floating pill button with pulsing emerald status ring
-    ".sf-agent-bubble{position:fixed;bottom:20px;right:20px;height:48px;padding:0 18px 0 14px;border-radius:9999px;background:" + CFG.primaryColor + ";color:#fff;display:flex;align-items:center;gap:10px;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,0.18),0 2px 6px rgba(0,0,0,0.08);border:none;font-family:" + CFG.headlineFontStack + ";font-size:14px;font-weight:600;letter-spacing:0.01em;pointer-events:auto;transition:transform .28s cubic-bezier(.34,1.56,.64,1),box-shadow .22s ease;user-select:none}",
-    ".sf-agent-bubble:hover{transform:scale(1.04) translateY(-2px);box-shadow:0 12px 32px rgba(0,0,0,0.22),0 4px 10px rgba(0,0,0,0.1)}",
-    ".sf-agent-bubble:active{transform:scale(.96) translateY(0)}",
+    // Launcher Wrapper (Orb + Floating Welcome Pill)
+    ".sf-agent-launcher-wrap{position:fixed;bottom:20px;right:20px;display:flex;align-items:center;gap:12px;pointer-events:none;z-index:2147483646;transition:opacity .24s ease,transform .28s cubic-bezier(.34,1.56,.64,1)}",
+    ".sf-agent-launcher-wrap.hidden{opacity:0;pointer-events:none;transform:scale(0.85)}",
+    // Floating Welcome Pill
+    ".sf-agent-welcome-pill{pointer-events:auto;background:rgba(255,255,255,0.96);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(0,0,0,0.08);padding:8px 16px;border-radius:9999px;font-family:" + CFG.headlineFontStack + ";font-size:13px;font-weight:600;color:#1e293b;box-shadow:0 6px 20px rgba(0,0,0,0.1),0 2px 6px rgba(0,0,0,0.04);cursor:pointer;transition:all .22s cubic-bezier(.34,1.56,.64,1);display:flex;align-items:center;gap:6px;user-select:none;white-space:nowrap}",
+    ".sf-agent-welcome-pill:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(0,0,0,0.14),0 4px 10px rgba(0,0,0,0.06);color:#0f172a}",
+    ".sf-agent-welcome-pill:active{transform:scale(.97)}",
+    // 21st.dev Animated Circular AI Orb
+    ".sf-agent-bubble{position:relative;width:62px;height:62px;border-radius:50%;background:" + CFG.primaryColor + ";background-image:radial-gradient(circle at 32% 28%, rgba(255,255,255,0.3), transparent 70%);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,0.18),0 0 20px rgba(99,102,241,0.3);border:none;pointer-events:auto;transition:transform .28s cubic-bezier(.34,1.56,.64,1),box-shadow .22s ease;user-select:none;flex-shrink:0}",
+    ".sf-agent-bubble:hover{transform:scale(1.08) translateY(-2px);box-shadow:0 14px 38px rgba(0,0,0,0.22),0 0 28px rgba(99,102,241,0.45)}",
+    ".sf-agent-bubble:active{transform:scale(.95) translateY(0)}",
     ".sf-agent-bubble:focus-visible{outline:2px solid " + CFG.primaryColor + ";outline-offset:3px}",
-    ".sf-agent-status-pulse{position:relative;width:12px;height:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}",
-    ".sf-agent-pulse-dot{width:8px;height:8px;background:#10b981;border-radius:50%;z-index:2;box-shadow:0 0 8px #10b981}",
-    ".sf-agent-pulse-ring{position:absolute;width:16px;height:16px;border-radius:50%;background:rgba(16,185,129,0.5);animation:sf-agent-pulse 2s infinite cubic-bezier(0.4,0,0.6,1)}",
-    "@keyframes sf-agent-pulse{0%{transform:scale(0.6);opacity:1}100%{transform:scale(2);opacity:0}}",
-    ".sf-agent-launcher-label{white-space:nowrap}",
-    ".sf-agent-launcher-icon{display:flex;align-items:center;margin-left:2px}",
+    ".sf-agent-orb-aura{position:absolute;inset:-4px;border-radius:50%;background:conic-gradient(from 0deg, #6366f1, #10b981, #06b6d4, #8b5cf6, #6366f1);filter:blur(8px);opacity:0.65;z-index:-1;animation:sf-orb-pulse 4s linear infinite}",
+    "@keyframes sf-orb-pulse{0%{transform:rotate(0deg) scale(0.95);opacity:0.55}50%{transform:rotate(180deg) scale(1.08);opacity:0.8}100%{transform:rotate(360deg) scale(0.95);opacity:0.55}}",
+    ".sf-agent-bubble-icon{width:26px;height:26px;display:flex;align-items:center;justify-content:center;transition:transform .2s ease}",
+    ".sf-agent-bubble:hover .sf-agent-bubble-icon{transform:scale(1.1)}",
     // Panel: Frosted glassmorphism + spring reveal
-    ".sf-agent-panel{position:fixed;bottom:80px;right:20px;width:390px;max-width:calc(100vw - 32px);height:580px;max-height:calc(100vh - 100px);background:rgba(255,255,255,0.96);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid rgba(0,0,0,0.08);border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,0.16),0 4px 16px rgba(0,0,0,0.06);display:flex;flex-direction:column;overflow:hidden;font-family:" + CFG.bodyFontStack + ";opacity:0;transform:translateY(12px) scale(.96);pointer-events:none;transition:opacity .22s ease,transform .28s cubic-bezier(.34,1.56,.64,1)}",
+    ".sf-agent-panel{position:fixed;bottom:80px;right:20px;width:390px;max-width:calc(100vw - 32px);height:580px;max-height:calc(100vh - 100px);background:rgba(255,255,255,0.96);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid rgba(0,0,0,0.08);border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,0.16),0 4px 16px rgba(0,0,0,0.06);display:flex;flex-direction:column;overflow:hidden;font-family:" + CFG.bodyFontStack + ";opacity:0;transform:translateY(12px) scale(.96);pointer-events:none;transition:opacity .22s ease,transform .28s cubic-bezier(.34,1.56,.64,1);z-index:2147483647}",
     ".sf-agent-panel.open{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}",
-    "@media (max-width:640px){.sf-agent-panel{bottom:0;right:0;left:0;top:0;width:100%;max-width:100%;height:100%;max-height:100%;border-radius:0}.sf-agent-bubble{bottom:16px;right:16px;width:52px;height:52px;padding:0;justify-content:center}.sf-agent-launcher-label{display:none}}",
-    "@media (prefers-reduced-motion:reduce){.sf-agent-panel,.sf-agent-bubble,.sf-agent-msg{transition:none;animation:none}}",
+    // Mobile Responsiveness
+    "@media (max-width:640px){.sf-agent-panel{bottom:10px;right:10px;left:10px;width:calc(100vw - 20px);max-width:calc(100vw - 20px);height:min(82dvh,580px);max-height:min(82dvh,580px);border-radius:20px;box-shadow:0 16px 48px rgba(0,0,0,0.22)}.sf-agent-bubble{bottom:16px;right:16px;width:56px;height:56px}.sf-agent-welcome-pill{display:none}.sf-agent-input{font-size:16px}}",
+    "@media (prefers-reduced-motion:reduce){.sf-agent-panel,.sf-agent-bubble,.sf-agent-msg,.sf-agent-orb-aura,.sf-agent-launcher-wrap{transition:none;animation:none}}",
     // Header
     ".sf-agent-header{padding:12px 16px;background:rgba(255,255,255,0.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid rgba(0,0,0,0.06);color:#0f172a;display:flex;justify-content:space-between;align-items:center;gap:10px}",
     ".sf-agent-header-left{display:flex;align-items:center;gap:10px;min-width:0}",
@@ -347,20 +353,29 @@ function renderEmbedScript(input: {
   ].join("");
   shadow.appendChild(style);
 
+  var launcherWrap = document.createElement("div");
+  launcherWrap.className = "sf-agent-launcher-wrap";
+
+  var welcomePill = document.createElement("div");
+  welcomePill.className = "sf-agent-welcome-pill";
+  welcomePill.setAttribute("role", "button");
+  welcomePill.setAttribute("tabindex", "0");
+  welcomePill.setAttribute("aria-label", "Questions or book online? Ask AI");
+  welcomePill.innerHTML = '<span>Questions or book online? Ask AI ✨</span>';
+
   var bubble = document.createElement("button");
   bubble.className = "sf-agent-bubble";
-  bubble.setAttribute("aria-label", "Open 24/7 AI Dispatch Chat");
+  bubble.setAttribute("aria-label", "Open AI Assistant & Booking");
   bubble.setAttribute("aria-expanded", "false");
   bubble.innerHTML = [
-    '<div class="sf-agent-status-pulse">',
-    '<span class="sf-agent-pulse-ring"></span>',
-    '<span class="sf-agent-pulse-dot"></span>',
-    '</div>',
-    '<span class="sf-agent-launcher-label">24/7 AI Dispatch</span>',
-    '<span class="sf-agent-launcher-icon">',
-    '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>',
+    '<div class="sf-agent-orb-aura"></div>',
+    '<span class="sf-agent-bubble-icon">',
+    '<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/><path d="M19 4v3"/><path d="M20.5 5.5h-3"/></svg>',
     '</span>'
   ].join("");
+
+  launcherWrap.appendChild(welcomePill);
+  launcherWrap.appendChild(bubble);
 
   var panel = document.createElement("div");
   panel.className = "sf-agent-panel";
@@ -376,17 +391,17 @@ function renderEmbedScript(input: {
     logoMarkup,
     '<div class="sf-agent-header-info">',
     '<strong class="sf-agent-header-title">' + escapeHtml(CFG.orgName) + '</strong>',
-    '<div class="sf-agent-header-status"><span class="sf-agent-online-dot"></span><span>24/7 Live AI Dispatch</span></div>',
+    '<div class="sf-agent-header-status"><span class="sf-agent-online-dot"></span><span>🟢 AI Assistant • Answers &amp; Booking</span></div>',
     '</div>',
     '</div>',
     '<div class="sf-agent-header-actions">',
     '<button class="sf-agent-new-chat" aria-label="Start a new chat" type="button">New chat</button>',
-    '<button class="sf-agent-close" aria-label="Close chat" type="button">\\u00d7</button>',
+    '<button class="sf-agent-close" aria-label="Close chat" type="button">\u00d7</button>',
     '</div>',
     '</div>',
     '<div class="sf-agent-messages" id="sf-agent-msgs" role="log" aria-live="polite" aria-relevant="additions"></div>',
     '<div class="sf-agent-chips" id="sf-agent-chips">',
-    '<button class="sf-agent-chip" type="button" data-msg="I\\\'d like to check appointment availability. What times are open?">📅 Book Service Slot</button>',
+    '<button class="sf-agent-chip" type="button" data-msg="I\'d like to check appointment availability. What times are open?">📅 Book Service Slot</button>',
     '<button class="sf-agent-chip" type="button" data-msg="I need an AC / furnace diagnostic. What is your earliest opening?">❄️ AC / Furnace Diagnostic</button>',
     '<button class="sf-agent-chip" type="button" data-msg="What are your service pricing and maintenance plans?">💰 Pricing &amp; Maintenance</button>',
     '</div>',
@@ -397,16 +412,16 @@ function renderEmbedScript(input: {
     '</form>',
   ].join("");
 
-  function escapeHtml(s){return String(s).replace(/[&<>"']/g, function(c){return ({"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;","'":"&#39;"})[c];});}
+  function escapeHtml(s){return String(s).replace(/[&<>"']/g, function(c){return ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"})[c];});}
   function escapeAttr(s){return escapeHtml(s);}
 
   function renderMarkdown(text){
     var safe = escapeHtml(text);
-    safe = safe.replace(/\`([^\`\\n]+)\`/g, '<code>$1</code>');
-    safe = safe.replace(/\\*\\*([^*\\n]+)\\*\\*/g, '<strong>$1</strong>');
-    safe = safe.replace(/(^|[^*\\w])\\*([^*\\n]+)\\*(?!\\w)/g, '$1<em>$2</em>');
-    safe = safe.replace(/\\[([^\\]\\n]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-    var lines = safe.split("\\n");
+    safe = safe.replace(/\`([^\`\n]+)\`/g, '<code>$1</code>');
+    safe = safe.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    safe = safe.replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, '$1<em>$2</em>');
+    safe = safe.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    var lines = safe.split("\n");
     var out = [];
     var inList = false;
     for (var i = 0; i < lines.length; i++){
@@ -421,7 +436,7 @@ function renderEmbedScript(input: {
       }
     }
     if (inList) out.push("</ul>");
-    return out.join("\\n").replace(/\\n/g, "<br>");
+    return out.join("\n").replace(/\n/g, "<br>");
   }
 
   var msgsEl = panel.querySelector("#sf-agent-msgs");
@@ -448,8 +463,8 @@ function renderEmbedScript(input: {
   function appendTyping(){
     var el = document.createElement("div");
     el.className = "sf-agent-typing";
-    el.setAttribute("aria-label", "Agent is checking availability");
-    el.innerHTML = '<span class="sf-agent-typing-dots"><span></span><span></span><span></span></span><span class="sf-agent-typing-text">Checking calendar availability...</span>';
+    el.setAttribute("aria-label", "AI Assistant is thinking");
+    el.innerHTML = '<span class="sf-agent-typing-dots"><span></span><span></span><span></span></span><span class="sf-agent-typing-text">AI is typing...</span>';
     msgsEl.appendChild(el);
     msgsEl.scrollTop = msgsEl.scrollHeight;
     return el;
@@ -462,28 +477,31 @@ function renderEmbedScript(input: {
 
   function openPanel(){
     panel.classList.add("open");
+    launcherWrap.classList.add("hidden");
     bubble.setAttribute("aria-expanded", "true");
     if (!msgsEl.children.length){
       appendMessage("assistant", CFG.greeting);
-      if (restoredConversation) {
-        appendMessage("system", "Continuing your recent chat. Choose New chat to start over.");
-        if (chipsEl) chipsEl.style.display = "none";
-      } else {
-        if (chipsEl) chipsEl.style.display = "flex";
-      }
+      if (chipsEl) chipsEl.style.display = "flex";
     }
     setTimeout(function(){ inputEl.focus(); }, 100);
   }
   function closePanel(){
     panel.classList.remove("open");
+    launcherWrap.classList.remove("hidden");
     bubble.setAttribute("aria-expanded", "false");
     bubble.focus();
   }
 
   bubble.addEventListener("click", openPanel);
+  welcomePill.addEventListener("click", openPanel);
+  welcomePill.addEventListener("keydown", function(e){
+    if (e.key === "Enter" || e.key === " "){
+      e.preventDefault();
+      openPanel();
+    }
+  });
   closeBtn.addEventListener("click", closePanel);
 
-  // Fix: "New chat" removes localStorage CONVERSATION_KEY and nulls conversationId
   newChatBtn.addEventListener("click", function(){
     if (sending) return;
     try {
@@ -498,7 +516,6 @@ function renderEmbedScript(input: {
     inputEl.focus();
   });
 
-  // 1-Tap Quick Action Chips handler
   if (chipsEl) {
     chipsEl.addEventListener("click", function(e){
       var btn = e.target.closest(".sf-agent-chip");
@@ -526,6 +543,22 @@ function renderEmbedScript(input: {
 
   var sending = false;
 
+  async function callTurnEndpoint(payload, attempt) {
+    try {
+      return await fetch(CFG.turnUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "text/event-stream" },
+        body: JSON.stringify(payload)
+      });
+    } catch (networkErr) {
+      if (attempt < 1) {
+        await new Promise(function(resolve){ setTimeout(resolve, 800); });
+        return await callTurnEndpoint(payload, attempt + 1);
+      }
+      throw networkErr;
+    }
+  }
+
   formEl.addEventListener("submit", async function(e){
     e.preventDefault();
     if (sending) return;
@@ -539,21 +572,17 @@ function renderEmbedScript(input: {
     appendMessage("user", msg);
     var typing = appendTyping();
     try {
-      var res = await fetch(CFG.turnUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "text/event-stream" },
-        body: JSON.stringify({
-          conversation_id: conversationId,
-          anonymous_session_id: sessionId,
-          start_new_conversation: startNewConversation,
-          message: msg,
-          stream: true,
-          channel_meta: {
-            referrer: document.referrer || null,
-            page_url: location.href,
-          }
-        })
-      });
+      var res = await callTurnEndpoint({
+        conversation_id: conversationId,
+        anonymous_session_id: sessionId,
+        start_new_conversation: startNewConversation,
+        message: msg,
+        stream: true,
+        channel_meta: {
+          referrer: document.referrer || null,
+          page_url: location.href,
+        }
+      }, 0);
       var ctype = (res.headers.get("content-type") || "").toLowerCase();
       if (ctype.indexOf("text/event-stream") === -1) {
         var data = await res.json();
@@ -575,7 +604,7 @@ function renderEmbedScript(input: {
         var step = await reader.read();
         if (step.done) break;
         buffer += decoder.decode(step.value, { stream: true });
-        var lines = buffer.split("\\n");
+        var lines = buffer.split("\n");
         buffer = lines.pop() || "";
         for (var i = 0; i < lines.length; i++) {
           var line = lines[i];
@@ -621,7 +650,7 @@ function renderEmbedScript(input: {
     }
   });
 
-  shadow.appendChild(bubble);
+  shadow.appendChild(launcherWrap);
   shadow.appendChild(panel);
 })();
 `;

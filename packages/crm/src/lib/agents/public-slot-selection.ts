@@ -83,13 +83,23 @@ export function latestSuccessfulAvailabilitySlots(
 function ordinalIndex(text: string): number | null {
   const normalized = normalizeText(text);
   const match = normalized.match(
-    /^(?:the\s+)?(?:(?:option|choice)\s+)?(first|1st|one|1|second|2nd|two|2|third|3rd|three|3)(?:\s+(?:one|option|choice|slot))?$/,
+    /^(?:(?:what|how)\s+about\s+(?:the\s+)?|let'?s\s+(?:do|take|go\s+with)\s+(?:the\s+)?|i'?ll\s+(?:take|go\s+with|do)\s+(?:the\s+)?|can\s+we\s+do\s+(?:the\s+)?|i\s+(?:want|prefer)\s+(?:the\s+)?|pick\s+(?:the\s+)?|the\s+)?(?:(?:option|choice|slot)\s+)?(first|1st|one|1|second|2nd|two|2|third|3rd|three|3)(?:\s+(?:one|option|choice|slot))?(?:\s+please)?$/i,
   );
-  if (!match) return null;
-  const value = match[1];
-  if (["first", "1st", "one", "1"].includes(value)) return 0;
-  if (["second", "2nd", "two", "2"].includes(value)) return 1;
-  if (["third", "3rd", "three", "3"].includes(value)) return 2;
+  if (match) {
+    const value = match[1].toLowerCase();
+    if (["first", "1st", "one", "1"].includes(value)) return 0;
+    if (["second", "2nd", "two", "2"].includes(value)) return 1;
+    if (["third", "3rd", "three", "3"].includes(value)) return 2;
+  }
+  const phraseMatch = normalized.match(
+    /\b(first|1st|second|2nd|third|3rd)\s+(?:one|option|choice|slot)\b/i,
+  );
+  if (phraseMatch) {
+    const val = phraseMatch[1].toLowerCase();
+    if (["first", "1st"].includes(val)) return 0;
+    if (["second", "2nd"].includes(val)) return 1;
+    if (["third", "3rd"].includes(val)) return 2;
+  }
   return null;
 }
 

@@ -652,6 +652,27 @@ describe("chatbot policy validators", () => {
 
     assert.equal(out.validator?.passed, true);
   });
+
+  test("allows intake questions asking for name and phone to book a slot", () => {
+    assertValidatorPasses(
+      "no_hallucinated_state_change",
+      "To book that slot for you, could you please provide your full name and phone number?",
+      { userMessage: "what about third one" },
+    );
+    assertValidatorPasses(
+      "no_unbacked_operational_promises",
+      "To book that slot for you, could you please provide your full name and phone number?",
+      { userMessage: "what about third one" },
+    );
+  });
+
+  test("allows HVAC troubleshooting explanation with booking bridge to check appointments", () => {
+    assertValidatorPasses(
+      "no_unbacked_operational_promises",
+      "That buzzing sound and warm air usually points to a bad run capacitor or failing condenser fan motor. Would you like me to check our open appointments for a technician to inspect and fix it?",
+      { userMessage: "My outdoor unit is buzzing and blowing warm air, what could it be?" },
+    );
+  });
 });
 
 

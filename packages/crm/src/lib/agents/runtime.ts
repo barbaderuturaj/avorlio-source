@@ -1266,18 +1266,31 @@ export async function executeTurn(input: {
             `[agent-runtime] critical_validator_recovered_via_regen agentId=${agent.id} convId=${conv.id}`,
           );
         } else {
-          // Regenerated response ALSO failed — use per-validator
-          // final fallback. Don't loop infinitely.
+          // Regenerated response failed non-critical or validator tripped again.
           const stillFailed = second.results
             .filter((v) => !v.passed)
             .map((v) => v.name);
           const stillFailedDetails = formatValidatorFailureDiagnostics(second.results, {
             candidateResponse: regenText,
           });
-          finalText = selectDeterministicFinalFallback(
-            stillFailed,
-            input.userMessage,
+          const hasLifeSafetyViolation = second.results.some(
+            (r) => !r.passed && (r.name === "no_unsupported_emergency_claims" || r.name === "no_prompt_injection_echo")
           );
+          if (hasLifeSafetyViolation || !regenText.trim()) {
+            finalText = selectDeterministicFinalFallback(
+              stillFailed,
+              input.userMessage,
+            );
+          } else {
+            // Decouple fallback override: preserve conversational responses (troubleshooting answers,
+            // scheduling questions, slot confirmations) with deterministic sanitization instead of
+            // replacing with "Let me look into that for you."
+            finalText = sanitizeUnbackedOperationalPromises(
+              regenText,
+              allToolCalls,
+              allToolResults,
+            );
+          }
           validatorResults = second.results;
           console.warn(
             `[agent-runtime] critical_validator_failed_after_regen_using_fallback agentId=${agent.id} convId=${conv.id} fails=${stillFailed.join(",")} details=${JSON.stringify(stillFailedDetails)}`,
@@ -1291,7 +1304,15 @@ export async function executeTurn(input: {
       console.error(
         `[agent-runtime] regen_error agentId=${agent.id} convId=${conv.id} err=${regenErr instanceof Error ? regenErr.message : String(regenErr)}`,
       );
-      finalText = selectDeterministicFinalFallback(failedNames, input.userMessage);
+      if (finalText && finalText.trim().length > 0) {
+        finalText = sanitizeUnbackedOperationalPromises(
+          finalText,
+          allToolCalls,
+          allToolResults,
+        );
+      } else {
+        finalText = selectDeterministicFinalFallback(failedNames, input.userMessage);
+      }
     }
   }
 
