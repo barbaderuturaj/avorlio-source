@@ -46,9 +46,12 @@ const newsreader = Newsreader({
 // removed in this commit) but no longer referenced from layout meta.
 export const metadata: Metadata = {
   metadataBase: new URL("https://avorlio.com"),
-  title: "Avorlio — AI Front Office for Residential HVAC",
+  title: "Avorlio | 24/7 AI Front Office & Dispatch for Residential HVAC",
   description:
-    "Avorlio gives residential HVAC companies a managed website front office for answering homeowner questions, collecting service details, qualifying requests, and booking available appointments.",
+    "Turn missed calls and after-hours website visitors into confirmed appointments. Fully managed AI dispatch and booking for residential HVAC contractors.",
+  alternates: {
+    canonical: "/",
+  },
   manifest: "/brand/manifest.webmanifest",
   icons: {
     icon: [{ url: "/brand/avorlio-favicon-v1.svg", type: "image/svg+xml" }],
@@ -56,18 +59,18 @@ export const metadata: Metadata = {
     apple: "/brand/avorlio-favicon-v1.svg",
   },
   openGraph: {
-    title: "Avorlio — AI Front Office for Residential HVAC",
+    title: "Avorlio | 24/7 AI Front Office & Dispatch for Residential HVAC",
     description:
-      "Avorlio gives residential HVAC companies a managed website front office for answering homeowner questions, collecting service details, qualifying requests, and booking available appointments.",
+      "Turn missed calls and after-hours website visitors into confirmed appointments. Fully managed AI dispatch and booking for residential HVAC contractors.",
     url: "https://avorlio.com",
     siteName: "Avorlio",
     images: [{ url: "/brand/og-image.png", width: 1200, height: 630 }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Avorlio — AI Front Office for Residential HVAC",
+    title: "Avorlio | 24/7 AI Front Office & Dispatch for Residential HVAC",
     description:
-      "Avorlio gives residential HVAC companies a managed website front office for answering homeowner questions, collecting service details, qualifying requests, and booking available appointments.",
+      "Turn missed calls and after-hours website visitors into confirmed appointments. Fully managed AI dispatch and booking for residential HVAC contractors.",
     images: ["/brand/twitter-card.png"],
   },
 };

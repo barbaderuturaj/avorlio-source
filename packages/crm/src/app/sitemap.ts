@@ -3,16 +3,9 @@
 // purely from the registry (+ the marketplace seed/live catalog), so it needs
 // no DB and never blocks.
 //
-// Scope: the /ai-agents index, every Tier-1 /ai-agents/[job], every Tier-2
-// /ai-agents/[job]/for/[vertical], the /marketplace browse page, and every live (or
-// seed) /marketplace/[slug] listing — so search engines discover the full tree
-// and the programmatic↔marketplace cross-links are crawlable both ways.
-//
-// Base URL matches the root layout's metadataBase (https://www.seldonframe.com); an
-// env override (NEXT_PUBLIC_SITE_URL) wins for non-prod deploys.
+// Base URL defaults to https://avorlio.com.
 
 import type { MetadataRoute } from "next";
-import { isRecordToAgentOn } from "@/lib/recordings/policy";
 import { AGENT_JOBS, KEPT_PAIRS } from "@/lib/seo/agent-pages";
 import { COMPETITORS } from "@/lib/seo/alternative-pages";
 import { VS_PAIRS, vsSlug, isKeptVsPair } from "@/lib/seo/alternative-pages-extras";
@@ -27,7 +20,13 @@ import { GOHIGHLEVEL_COLLECTION_PATH } from "@/lib/seo/gohighlevel-discovery";
 /** The canonical public base URL — mirrors layout.tsx's metadataBase. */
 export function siteBaseUrl(): string {
   const fromEnv = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  return (fromEnv && fromEnv.replace(/\/$/, "")) || "https://www.seldonframe.com";
+  if (fromEnv && !fromEnv.includes("seldonframe.com") && !fromEnv.includes("localhost")) {
+    if (fromEnv.includes("avorlio.com")) {
+      return "https://avorlio.com";
+    }
+    return fromEnv.replace(/\/$/, "");
+  }
+  return "https://avorlio.com";
 }
 
 /** Resolve the marketplace listing slugs to include (live, else seed). */
@@ -47,12 +46,49 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const entries: MetadataRoute.Sitemap = [];
 
+  // 1. Root Homepage — priority: 1.0, changeFrequency: 'weekly'
+  entries.push({
+    url: `${base}`,
+    lastModified: now,
+    changeFrequency: "weekly",
+    priority: 1.0,
+  });
+
+  // 2. Public pricing, demo, and service routes
+  entries.push({
+    url: `${base}/pricing`,
+    lastModified: now,
+    changeFrequency: "weekly",
+    priority: 0.9,
+  });
+
+  entries.push({
+    url: `${base}/demo`,
+    lastModified: now,
+    changeFrequency: "weekly",
+    priority: 0.9,
+  });
+
+  entries.push({
+    url: `${base}/privacy`,
+    lastModified: now,
+    changeFrequency: "monthly",
+    priority: 0.5,
+  });
+
+  entries.push({
+    url: `${base}/terms`,
+    lastModified: now,
+    changeFrequency: "monthly",
+    priority: 0.5,
+  });
+
   // The agent library hub.
   entries.push({
     url: `${base}/ai-agents`,
     lastModified: now,
     changeFrequency: "weekly",
-    priority: 0.9,
+    priority: 0.8,
   });
 
   // Tier-1: one per job (the highest-value single-dimension pages).
@@ -65,8 +101,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
   }
 
-  // Tier-2: job × vertical (the long tail) — only the kept pairs (indexation
-  // consolidation, 2026-07-17); folded pairs 301 and must not be sitemapped.
+  // Tier-2: job × vertical (the long tail) — only the kept pairs
   for (const { job, vertical } of KEPT_PAIRS) {
     entries.push({
       url: `${base}/ai-agents/${job}/for/${vertical}`,
@@ -75,28 +110,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.6,
     });
   }
-
-  // /record — indexable only when the record-to-agent flow is on (a 404ing
-  // route must never be sitemapped). 2026-07-15 — claim-flow origin fix moved
-  // /record's canonical to the app host (page.tsx now host-pins www → app), so
-  // the sitemap entry is emitted against the app origin explicitly rather than
-  // `base` (which stays the marketing host for every other entry).
-  if (isRecordToAgentOn({ SF_RECORD_TO_AGENT: process.env.SF_RECORD_TO_AGENT })) {
-    entries.push({
-      url: "https://app.seldonframe.com/record",
-      lastModified: now,
-      changeFrequency: "monthly",
-      priority: 0.8,
-    });
-  }
-
-  // The sell-agents hub (targets "sell ai agents").
-  entries.push({
-    url: `${base}/sell`,
-    lastModified: now,
-    changeFrequency: "weekly",
-    priority: 0.8,
-  });
 
   // Marketplace browse + listings (so the cross-links resolve for crawlers).
   entries.push({
@@ -130,8 +143,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
   }
 
-  // Competitor pricing breakdowns (/<slug>-pricing) — the highest-intent
-  // keyword family ("<name> pricing"); one per registry competitor.
+  // Competitor pricing breakdowns (/<slug>-pricing)
   for (const slug of allPricingSlugs()) {
     entries.push({
       url: `${base}/${slug}-pricing`,
@@ -141,20 +153,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
   }
 
-  // SeldonFrame head-to-head pages (/compare/seldonframe-vs-<slug>) — the
-  // first-person flagship comparisons, one per registry competitor.
-  for (const competitor of COMPETITORS) {
-    entries.push({
-      url: `${base}/compare/seldonframe-vs-${competitor.slug}`,
-      lastModified: now,
-      changeFrequency: "monthly",
-      priority: 0.8,
-    });
-  }
-
-  // Head-to-head comparison pages (/compare/<a>-vs-<b>) — only the kept
-  // third-party pairs (indexation consolidation, 2026-07-17); folded pairs
-  // 301 to /alternatives and must not be sitemapped.
+  // Head-to-head comparison pages (/compare/<a>-vs-<b>)
   for (const pair of VS_PAIRS) {
     const slug = vsSlug(pair);
     if (!isKeptVsPair(slug)) continue;
