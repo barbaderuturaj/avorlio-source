@@ -284,10 +284,10 @@ export async function POST(
             result.toolCalls,
             result.toolResults,
           );
-          const chunks = chunkText(text, 28);
+          const chunks = chunkText(text, 38);
           for (const chunk of chunks) {
             send("delta", { text: chunk });
-            await sleep(22);
+            await sleep(14);
           }
           send("done", {
             conversation_id: conversationId,
