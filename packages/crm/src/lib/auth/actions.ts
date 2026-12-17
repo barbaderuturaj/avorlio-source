@@ -6,7 +6,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { organizations, users } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { signIn, signOut } from "@/auth";
 import { assertWritable } from "@/lib/demo/server";
 import { OPERATOR_SESSION_COOKIE } from "@/lib/operator-portal/session";
@@ -236,4 +236,19 @@ export async function signOutAllSessionsAction(): Promise<void> {
   }
 
   redirect("/login");
+}
+
+
+export async function changePasswordWithSessionRevocation(userId: string, newPassword: string) {
+  const passwordHash = await bcrypt.hash(newPassword, 12);
+  const [updated] = await db
+    .update(users)
+    .set({
+      passwordHash,
+      sessionVersion: sql`${users.sessionVersion} + 1`,
+      updatedAt: new Date(),
+    })
+    .where(eq(users.id, userId))
+    .returning({ id: users.id, sessionVersion: users.sessionVersion });
+  return updated ?? null;
 }

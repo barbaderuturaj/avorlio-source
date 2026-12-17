@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { auth } from "@/auth";
 import type { Session } from "next-auth";
 import { and, eq, or } from "drizzle-orm";
@@ -30,7 +31,7 @@ import {
  * NextAuth wins when an agency admin and operator cookie coexist; the
  * operator session is only a fallback for portal-compatible legacy callers.
  */
-export async function getCurrentUser() {
+export const getCurrentUser = cache(async function getCurrentUser() {
   // NextAuth is authoritative for agency/admin requests. The operator
   // session is considered only when no normal admin session exists.
   const session = await auth();
@@ -43,9 +44,9 @@ export async function getCurrentUser() {
   if (adminCtx) return adminCtx.user;
 
   return null;
-}
+});
 
-export async function getOrgId() {
+export const getOrgId = cache(async function getOrgId() {
   // Admin identity remains authoritative when both cookies exist. The
   // operator session is resolved only through getCurrentUser as a fallback.
   // C6: admin-token sessions are scoped to a single workspace by design;
@@ -118,7 +119,7 @@ export async function getOrgId() {
   }
 
   return user.orgId ?? null;
-}
+});
 
 export async function requireAuth() {
   // Normal NextAuth/admin authentication is authoritative. An operator

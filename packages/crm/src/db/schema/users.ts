@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { organizations } from "./organizations";
 import type { AgencyProfile } from "./agency-profile";
 
@@ -18,6 +18,7 @@ export const users = pgTable(
     avatarUrl: text("avatar_url"),
     emailVerified: timestamp("email_verified", { withTimezone: true }),
     passwordHash: text("password_hash"),
+    sessionVersion: integer("session_version").notNull().default(1),
     planId: text("plan_id"),
     stripeCustomerId: text("stripe_customer_id"),
     // 2026-05-22 — Default payment method saved at signup via SetupIntent.

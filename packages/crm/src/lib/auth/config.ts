@@ -288,6 +288,7 @@ export const authConfig = {
               id: users.id,
               orgId: users.orgId,
               role: users.role,
+              sessionVersion: users.sessionVersion,
               planId: users.planId,
               subscriptionStatus: users.subscriptionStatus,
               billingPeriod: users.billingPeriod,
@@ -326,6 +327,7 @@ export const authConfig = {
                 id: users.id,
                 orgId: users.orgId,
                 role: users.role,
+                sessionVersion: users.sessionVersion,
                 planId: users.planId,
                 subscriptionStatus: users.subscriptionStatus,
                 billingPeriod: users.billingPeriod,
@@ -347,7 +349,19 @@ export const authConfig = {
             }
           }
 
+          if (!dbUser) {
+            return null;
+          }
+
+          if (
+            (typeof token.sessionVersion === "number" && dbUser.sessionVersion !== token.sessionVersion) ||
+            (token.sessionVersion === undefined && dbUser.sessionVersion > 1)
+          ) {
+            return null;
+          }
+
           if (dbUser) {
+            token.sessionVersion = dbUser.sessionVersion;
             token.orgId = dbUser.orgId;
             token.role = dbUser.role;
             token.planId = dbUser.planId ?? null;

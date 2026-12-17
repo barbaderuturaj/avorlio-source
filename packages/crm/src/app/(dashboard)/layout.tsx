@@ -75,14 +75,12 @@ export default async function DashboardLayout({
   // route (/studio/*, /dashboard, /contacts, …). Agency operators unaffected;
   // fail-open. Runs before the agency data fetch below so a buyer skips it.
   await enforceBuyerAgencyShellGuard();
-  const [soul, personality] = await Promise.all([getSoul(), getPersonality()]);
   const user = session.user;
   const avatarFallback = user?.name?.trim()?.charAt(0)?.toUpperCase() || user?.email?.charAt(0)?.toUpperCase() || "U";
-
   const orgId = await getOrgId();
-  const [blocks, hiddenBlocks] = await Promise.all([
-    orgId ? getAllBlocksForOrg(orgId) : [],
-    getHiddenBlocks(),
+  const [[soul, personality], [blocks, hiddenBlocks]] = await Promise.all([
+    Promise.all([getSoul(orgId ?? undefined), getPersonality(orgId ?? undefined)]),
+    Promise.all([orgId ? getAllBlocksForOrg(orgId) : Promise.resolve([]), getHiddenBlocks()]),
   ]);
   // C6: admin-token sessions bind to a workspace, not a real user. The
   // user.id is the nil-UUID sentinel which doesn't exist in the users
@@ -102,32 +100,18 @@ export default async function DashboardLayout({
   // from the operator dashboard to /super-admin without typing the
   // URL. Operator portal sessions never get this — they're not on
   // the SF team regardless of email.
-  const isSuperAdmin =
-    !isOperatorSession && (await isSuperAdminUser(user?.email));
-  const [dbUserForPlan] = user?.id && !skipUserLookup
-    ? await db.select({ planId: sql<string | null>`plan_id` }).from(users).where(eq(users.id, user.id)).limit(1)
-    : [null];
+  const [isSuperAdmin, dbUserRows, workspaceOptions, notifications, adminThemeSettings] = await Promise.all([
+    !isOperatorSession ? isSuperAdminUser(user?.email) : Promise.resolve(false),
+    user?.id && !skipUserLookup
+      ? db.select({ planId: sql<string | null>`plan_id` }).from(users).where(eq(users.id, user.id)).limit(1)
+      : Promise.resolve([null]),
+    user?.id && !skipUserLookup ? listManagedOrganizations(user.id) : Promise.resolve([]),
+    user?.id && !skipUserLookup ? getNotificationFeed(user.id, user.orgId ?? null) : Promise.resolve([]),
+    orgId ? getThemeSettings().catch(() => null) : Promise.resolve(null),
+  ]);
+  const [dbUserForPlan] = dbUserRows;
   const plan = resolvePlanFromPlanId(dbUserForPlan?.planId ?? null);
   const canAccessSeldon = canSeldonIt(plan);
-  const workspaceOptions =
-    user?.id && !skipUserLookup ? await listManagedOrganizations(user.id) : [];
-
-  // 2026-05-17 — pre-fetch the notification feed on the server so the
-  // bell popover renders with full state on first paint (no skeleton
-  // flash). Synthetic sessions (admin token, operator portal) return []
-  // because the access-predicate query crashes on non-uuid ids; both
-  // session types are workspace-scoped so the empty feed is fine.
-  const notifications = user?.id && !skipUserLookup
-    ? await getNotificationFeed(user.id, user.orgId ?? null)
-    : [];
-
-  // 2026-07-15 — the admin theme bridge is gone: the dashboard always
-  // wears the SF brand tokens from design-tokens.css. This fetch
-  // survives only for theme.logoUrl (workspace switcher tile below).
-  // Best-effort: failures just drop the logo.
-  const adminThemeSettings = orgId
-    ? await getThemeSettings().catch(() => null)
-    : null;
 
   const [activeOrg, orgMemberCount, effectiveBranding] = orgId
     ? await Promise.all([
